@@ -16,6 +16,11 @@ def cli(from_date: str | None = None, to_date: str | None = None, verbose: bool 
         logger.debug("Starting on DEBUG mode")
         
         run_informe_diario(from_date, to_date)
+
+        if settings.notify.notify_on_success:
+            notifier.notify_success(
+                pipeline="CVM Funds"
+            )
         
     except Exception as e:
         notifier.notify_failure(
