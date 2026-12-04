@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from pydantic import BaseModel
+from pydantic import BaseModel, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -33,11 +33,20 @@ class Notify(BaseModel):
     notify_on_success: bool
 
 
+class DatabaseSettings(BaseModel):
+    host: str = "localhost"
+    port: int = 5432
+    name: str
+    user: str
+    password: SecretStr
+
+
 class Settings(BaseSettings):
     storage: StorageSettings
     cvm: CVMSettings
     pipeline: PipelineSettings
     notify: Notify
+    db: DatabaseSettings
 
     model_config = SettingsConfigDict(
         yaml_file="config.yaml",
