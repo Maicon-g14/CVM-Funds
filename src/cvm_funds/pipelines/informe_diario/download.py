@@ -1,0 +1,75 @@
+from datetime import datetime
+from pathlib import Path
+
+import pandas as pd
+from dateutil.relativedelta import relativedelta
+from loguru import logger
+
+from cvm_funds.adapters.downloader import Downloader
+from src.cvm_funds.settings import settings
+
+
+def gen_date_ranges(from_str: str | None = None, to_str: str | None = None) -> list[str]:
+    """
+    Generates a list of date ranges based on the provided start and end dates.
+
+    Args:
+        from_str (str | None): The start date in 'YYYYMM' format.
+        to_str (str | None): The end date in 'YYYYMM' format.
+    """
+    curr_date = datetime.now()
+    restatement_period = 6
+    earliest_supported =  datetime.strptime("202101", "%Y%m")
+
+    try:
+        if not to_str:
+            to_date = curr_date
+        else:
+            to_date = datetime.strptime(to_str, "%Y%m")
+
+        if not from_str:
+            from_date = to_date - relativedelta(months=restatement_period-1)
+        else:
+            from_date = datetime.strptime(from_str, "%Y%m")
+        
+        if to_date < from_date:
+            raise ValueError("Invalid date range: --to date must be greater than or equal to --from date.")
+
+        if from_date > curr_date or to_date < earliest_supported:
+            raise ValueError(f"Invalid date range: select a date range between {earliest_supported.strftime('%Y%m')} and {curr_date.strftime('%Y%m')}.")
+
+    except ValueError:
+        logger.error(f"Error parsing --from {from_str} --to {to_str} dates")
+        raise
+
+    if from_date < earliest_supported:
+        logger.warning(f"Adjusting --from to earliest supported date {earliest_supported.strftime('%Y%m')}.")
+        from_date = earliest_supported
+
+    if to_date > curr_date:
+        logger.warning(f"Adjusting --to to current date {curr_date.strftime('%Y%m')}.")
+        to_date = curr_date
+    
+    date_ranges = pd.date_range(from_date, to_date, freq='MS').strftime("%Y%m").tolist()
+
+    return date_ranges
+
+def mount_urls(date_ranges: list[str]) -> list[str]:
+    """
+    Mounts URLs based on the provided date ranges.
+
+    Args:
+        date_ranges (list[str]): A list of date ranges in 'YYYYMM' format.
+    """
+    urls = [
+        f"{settings.cvm.base_url}/dados/FI/DOC/INF_DIARIO/DADOS/inf_diario_fi_{date}.zip"
+        for date in date_ranges
+    ]
+    return urls
+
+def download_files(from_date: str | None, to_date: str | None) -> list[Path]:
+    date_ranges = gen_date_ranges(from_date, to_date)
+    urls = mount_urls(date_ranges)
+
+    d = Downloader()
+    return d.download_with_concurrency(urls, subfolder="zip/")
