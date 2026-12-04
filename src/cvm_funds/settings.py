@@ -1,0 +1,44 @@
+from pathlib import Path
+
+from pydantic import BaseModel
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class StorageSettings(BaseModel):
+    root: Path = Path("./data")
+
+    @property
+    def bronze(self) -> Path:
+        return self.root / "bronze"
+
+    @property
+    def silver(self) -> Path:
+        return self.root / "silver"
+
+    @property
+    def gold(self) -> Path:
+        return self.root / "gold"
+
+
+class PipelineSettings(BaseModel):
+    workers: int
+
+
+class CVMSettings(BaseModel):
+    base_url: str
+
+
+class Settings(BaseSettings):
+    storage: StorageSettings
+    cvm: CVMSettings
+    pipeline: PipelineSettings
+
+    model_config = SettingsConfigDict(
+        yaml_file="config.yaml",
+        env_file=".env",
+        env_nested_delimiter="__",
+        extra="ignore",
+    )
+
+
+settings = Settings()

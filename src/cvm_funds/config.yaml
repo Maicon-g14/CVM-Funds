@@ -1,0 +1,8 @@
+storage:
+  bronze: ./data
+
+pipeline:
+  workers: 10
+
+cvm:
+  base_url: https://dados.cvm.gov.br
