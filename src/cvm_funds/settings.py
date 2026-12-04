@@ -28,10 +28,16 @@ class CVMSettings(BaseModel):
     base_url: str
 
 
+class Notify(BaseModel):
+    webhook_url: str
+    notify_on_success: bool
+
+
 class Settings(BaseSettings):
     storage: StorageSettings
     cvm: CVMSettings
     pipeline: PipelineSettings
+    notify: Notify
 
     model_config = SettingsConfigDict(
         yaml_file="config.yaml",

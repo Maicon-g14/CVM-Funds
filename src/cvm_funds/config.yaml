@@ -6,3 +6,6 @@ pipeline:
 
 cvm:
   base_url: https://dados.cvm.gov.br
+
+notify:
+  notify_on_success: false
