@@ -1,3 +1,4 @@
+import numpy as np
 from pandera import Check, Date
 from pandera.pandas import Column, DataFrameSchema, DateTime
 
@@ -11,13 +12,13 @@ def unique_subset(columns):
 
 funds_schema = DataFrameSchema(
     columns={
-        "TP_FUNDO_CLASSE": Column(str, nullable=False),
+        "TP_FUNDO_CLASSE": Column(str, nullable=False, checks=Check.str_length(min_value=1)),
         "CNPJ_FUNDO_CLASSE": Column(str, nullable=False, checks=Check.str_matches(cnpj_regex)),
         "ID_SUBCLASSE": Column(str, nullable=False, required=False),
         "DT_COMPTC": Column(DateTime, nullable=False),
-        "VL_TOTAL": Column(float, nullable=False),
-        "VL_QUOTA": Column(float, nullable=False),
-        "VL_PATRIM_LIQ": Column(float, nullable=False),
+        "VL_TOTAL": Column(float, nullable=False, checks=Check(lambda s: np.isfinite(s).all())),
+        "VL_QUOTA": Column(float, nullable=False, checks=Check(lambda s: np.isfinite(s).all())),
+        "VL_PATRIM_LIQ": Column(float, nullable=False, checks=Check(lambda s: np.isfinite(s).all())),
         "CAPTC_DIA": Column(float, nullable=False, checks=Check.ge(0)),
         "RESG_DIA": Column(float, nullable=False, checks=Check.ge(0)),
         "NR_COTST": Column(int, nullable=False, checks=Check.ge(0)),
