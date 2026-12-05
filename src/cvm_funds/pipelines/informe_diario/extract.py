@@ -6,7 +6,7 @@ from pathlib import Path
 from loguru import logger
 from tqdm import tqdm
 
-from src.cvm_funds.settings import settings
+from cvm_funds.settings import settings
 
 
 def extract_archives(compressed_paths: Path | list[Path]) -> list[Path]:

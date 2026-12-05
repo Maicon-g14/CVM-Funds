@@ -39,4 +39,5 @@ def run_informe_diario(from_date: str | None, to_date: str | None):
             return
 
     p = ParseData()
-    parquet_path = p.load_data()
+    parquet_path = p.load_data(csv_paths)
+    

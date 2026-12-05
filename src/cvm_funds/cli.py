@@ -25,7 +25,6 @@ def cli(from_date: str | None = None, to_date: str | None = None, verbose: bool 
     except Exception as e:
         notifier.notify_failure(
             pipeline="CVM Funds",
-            stage="Silver processing",
             error=str(e)[:500]
         )
 

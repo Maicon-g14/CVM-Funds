@@ -4,12 +4,12 @@ services:
     restart: unless-stopped
 
     environment:
-      POSTGRES_DB: ${DATABASE__NAME}
-      POSTGRES_USER: ${DATABASE__USER}
-      POSTGRES_PASSWORD: ${DATABASE__PASSWORD}
+      POSTGRES_DB: ${DB__NAME}
+      POSTGRES_USER: ${DB__USER}
+      POSTGRES_PASSWORD: ${DB__PASSWORD}
 
     ports:
-      - "127.0.0.1:${DATABASE__PORT:-5432}:5432"
+      - "127.0.0.1:${DB__PORT:-5432}:5432"
 
     volumes:
       - postgres_data:/var/lib/postgresql

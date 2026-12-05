@@ -15,7 +15,7 @@ from tenacity import (
 )
 from tqdm import tqdm
 
-from src.cvm_funds.settings import settings
+from cvm_funds.settings import settings
 
 
 def should_retry(exception: BaseException) -> bool:

@@ -13,11 +13,10 @@ class SlackNotifier:
         )
         response.raise_for_status()
 
-    def notify_failure(self, pipeline: str, stage: str, error: str) -> None:
+    def notify_failure(self, pipeline: str, error: str) -> None:
         self.send_message(
             f":red_circle: *Pipeline failed*\n"
             f"*Pipeline:* {pipeline}\n"
-            f"*Stage:* {stage}\n"
             f"*Error:* `{error}`"
         )
 
