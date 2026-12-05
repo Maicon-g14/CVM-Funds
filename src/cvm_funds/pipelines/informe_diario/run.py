@@ -41,3 +41,5 @@ def run_informe_diario(from_date: str | None, to_date: str | None):
     p = ParseData()
     parquet_path = p.load_data(csv_paths)
     
+    logger.success(f"Parquet data successfully generated on {parquet_path}")
+    

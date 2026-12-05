@@ -3,6 +3,7 @@ storage:
 
 pipeline:
   workers: 10
+  restatement_period: 12
 
 cvm:
   base_url: https://dados.cvm.gov.br

@@ -26,8 +26,8 @@ class ParseData:
 
         ren_df = df.rename(columns=column_mapping)
 
-        if "ID_SUBCLASSE" not in df.columns:
-            df["ID_SUBCLASSE"] = pd.Series(pd.NA, index=df.index, dtype="string")
+        if "ID_SUBCLASSE" not in ren_df.columns:
+            ren_df["ID_SUBCLASSE"] = pd.Series(pd.NA, index=ren_df.index, dtype="string")
 
         if ren_df.columns.has_duplicates:
             logger.debug(f"{list(df.columns)} renamed to {list(ren_df.columns)} from {file_path}")
@@ -41,16 +41,17 @@ class ParseData:
 
         logger.debug(f"Files to parse: {files_path}")
         
-        dfs = Parallel(n_jobs=-1, backend="threading", desc="Parsing files")(
-            delayed(self.load_csv)(p) for p in tqdm(files_path)
+        dfs = Parallel(n_jobs=-1, backend="threading")(
+            delayed(self.load_csv)(p) for p in tqdm(files_path, desc="Parsing files")
         )
 
-        dfs = [df for df in dfs if df is not None]
         df = pd.concat(dfs).reset_index(drop=True)
         logger.debug(f"{len(df)} lines were parsed")
 
         df["DT_COMPTC"] = pd.to_datetime(df["DT_COMPTC"], errors="raise")
         df["PROCESSED_AT"] = date.today()
+
+        df.drop_duplicates(inplace=True)    # there are rows entirely duplicated
 
         validate_silver(df)
 

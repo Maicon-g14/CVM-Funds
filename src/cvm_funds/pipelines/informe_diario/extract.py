@@ -24,6 +24,6 @@ def extract_archives(compressed_paths: Path | list[Path]) -> list[Path]:
         except (shutil.ReadError, FileNotFoundError) as e:
             logger.error(f"Failed to extract {p}: {e}")
     
-    logger.info(f"Files extracted to {dest_folder}")
+    logger.info(f"Compressed raw files were extracted to {dest_folder}")
 
     return list(dest_folder.glob("*"))

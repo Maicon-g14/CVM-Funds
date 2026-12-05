@@ -17,7 +17,6 @@ def gen_date_ranges(from_str: str | None = None, to_str: str | None = None) -> l
         from_str (str | None): The start date in 'YYYYMM' format.
         to_str (str | None): The end date in 'YYYYMM' format.
     """
-    restatement_period = 12     # Months, following: https://dados.cvm.gov.br/dataset/fi-doc-inf_diario
     earliest_supported = datetime.strptime("202101", "%Y%m")
     curr_date = datetime.now()
     from_date = earliest_supported
@@ -25,7 +24,7 @@ def gen_date_ranges(from_str: str | None = None, to_str: str | None = None) -> l
 
     try:
         if not from_str and not to_str:
-            from_date = to_date - relativedelta(months=restatement_period)
+            from_date = to_date - relativedelta(months=settings.pipeline.restatement_period)
 
         if to_str:
             to_date = datetime.strptime(to_str, "%Y%m")
