@@ -1,36 +1,61 @@
+from datetime import datetime
+
 import numpy as np
 from pandera import Check, Date
+from pandera.errors import SchemaErrors
 from pandera.pandas import Column, DataFrameSchema, DateTime
+
+from cvm_funds.settings import settings
 
 cnpj_regex = r"^\d{2}\.\d{3}\.\d{3}/\d{4}-\d{2}$"
 
-def unique_subset(columns):
-    return Check(
-        lambda df: ~df.duplicated(subset=columns).any(),
-        error=f"Duplicated rows based on {columns=}"
-    )
-
 funds_schema = DataFrameSchema(
     columns={
-        "TP_FUNDO_CLASSE": Column(str, nullable=False, checks=Check.str_length(min_value=1)),
-        "CNPJ_FUNDO_CLASSE": Column(str, nullable=False, checks=Check.str_matches(cnpj_regex)),
+        "TP_FUNDO_CLASSE": Column(str, checks=Check.str_length(min_value=1)),
+        "CNPJ_FUNDO_CLASSE": Column(str, checks=Check.str_matches(cnpj_regex)),
         "ID_SUBCLASSE": Column(str, nullable=True),
-        "DT_COMPTC": Column(DateTime, nullable=False),
-        "VL_TOTAL": Column(float, nullable=False, checks=Check(lambda s: np.isfinite(s).all())),
-        "VL_QUOTA": Column(float, nullable=False, checks=Check(lambda s: np.isfinite(s).all())),
-        "VL_PATRIM_LIQ": Column(float, nullable=False, checks=Check(lambda s: np.isfinite(s).all())),
-        "CAPTC_DIA": Column(float, nullable=False, checks=Check.ge(0)),
-        "RESG_DIA": Column(float, nullable=False, checks=Check.ge(0)),
-        "NR_COTST": Column(int, nullable=False, checks=Check.ge(0)),
-        "PROCESSED_AT": Column(Date, nullable=False)
+        "DT_COMPTC": Column(DateTime),
+        "VL_TOTAL": Column(float, checks=Check(np.isfinite, name="finite")),
+        "VL_QUOTA": Column(float, checks=Check(np.isfinite, name="finite")),
+        "VL_PATRIM_LIQ": Column(float, checks=Check(np.isfinite, name="finite")),
+        "CAPTC_DIA": Column(float, checks=Check.ge(0)),
+        "RESG_DIA": Column(float, checks=Check.ge(0)),
+        "NR_COTST": Column(int, checks=Check.ge(0)),
+        "PROCESSED_AT": Column(Date)
     },
     strict=True,
     unique_column_names=True,
-    checks=[
-        unique_subset(["TP_FUNDO_CLASSE", "CNPJ_FUNDO_CLASSE", "ID_SUBCLASSE", "DT_COMPTC", "PROCESSED_AT"])
-    ]
+    unique=[
+        "TP_FUNDO_CLASSE",
+        "CNPJ_FUNDO_CLASSE",
+        "ID_SUBCLASSE",
+        "DT_COMPTC",
+        "PROCESSED_AT",
+    ],
+    report_duplicates="all",
 )
 
 
 def validate_silver(df):
-    return funds_schema.validate(df, lazy=True)
+    try:
+        return funds_schema.validate(df, lazy=True)
+    except SchemaErrors as e:
+        report_path = settings.storage.root / "diagnostics"
+        report_path.mkdir(parents=True, exist_ok=True)
+        
+        timestamp = datetime.now().strftime("%Y%m%dT%H%M%S_%f")
+        report_path /= f"silver_failure_{timestamp}.csv"
+
+        cases = e.failure_cases.rename(columns={"index": "row_index"})
+        failed_index = df.index.intersection(cases["row_index"].dropna())
+        failed_rows = df.loc[failed_index].add_prefix("row_")
+
+        report = cases.merge(
+            failed_rows,
+            how="left",
+            left_on="row_index",
+            right_index=True,
+        )
+
+        report.to_csv(report_path, index=False)
+        raise
