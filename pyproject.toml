@@ -13,6 +13,7 @@ dependencies = [
     "pandas>=3.1.1",
     "pandera[pandas]>=0.36.0",
     "psycopg[binary]>=3.3.9",
+    "pyarrow>=26.0.1",
     "pydantic-settings[yaml]>=2.16.4",
     "requests>=2.34.2",
     "sqlalchemy>=2.1.9",
@@ -22,7 +23,7 @@ dependencies = [
 ]
 
 [project.scripts]
-cvm-funds = "cvm_funds:app"
+cvm-funds = "cvm_funds.cli:app"
 
 [build-system]
 requires = ["uv_build>=0.13.10,<0.14.0"]

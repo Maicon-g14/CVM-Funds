@@ -1,5 +1,3 @@
-
-import os
 from datetime import date
 from pathlib import Path
 
@@ -16,7 +14,7 @@ class ParseData:
     def __init__(self) -> None:
         self.default_load_path = settings.storage.bronze / f"collected_at={date.today():%Y-%m-%d}"
         self.store_folder = settings.storage.silver / f"processed_at={date.today():%Y-%m-%d}"
-        os.makedirs(self.store_folder, exist_ok=True)
+        self.store_folder.mkdir(parents=True, exist_ok=True)
 
     def load_csv(self, file_path: Path) -> pd.DataFrame:
         df = pd.read_csv(file_path, sep=";", encoding="latin-1", quotechar="'")
@@ -27,6 +25,9 @@ class ParseData:
         }
 
         ren_df = df.rename(columns=column_mapping)
+
+        if "ID_SUBCLASSE" not in df.columns:
+            df["ID_SUBCLASSE"] = pd.Series(pd.NA, index=df.index, dtype="string")
 
         if ren_df.columns.has_duplicates:
             logger.debug(f"{list(df.columns)} renamed to {list(ren_df.columns)} from {file_path}")
@@ -54,6 +55,6 @@ class ParseData:
         validate_silver(df)
 
         file_path = self.store_folder / "cvm_funds.parquet"
-        df.to_parquet(file_path, index=False)
+        df.to_parquet(file_path, index=False, engine="pyarrow")
 
         return file_path

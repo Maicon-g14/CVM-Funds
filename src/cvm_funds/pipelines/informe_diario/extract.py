@@ -1,4 +1,3 @@
-import os
 import shutil
 from datetime import date
 from pathlib import Path
@@ -11,7 +10,8 @@ from cvm_funds.settings import settings
 
 def extract_archives(compressed_paths: Path | list[Path]) -> list[Path]:
     dest_folder = settings.storage.bronze / f"collected_at={date.today():%Y-%m-%d}/extracted/"
-    os.makedirs(dest_folder, exist_ok=True)
+    dest_folder.mkdir(parents=True, exist_ok=True)
+    shutil.rmtree(dest_folder)
 
     compressed_paths = [compressed_paths] if isinstance(compressed_paths, Path) else compressed_paths
 

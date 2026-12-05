@@ -14,7 +14,7 @@ funds_schema = DataFrameSchema(
     columns={
         "TP_FUNDO_CLASSE": Column(str, nullable=False, checks=Check.str_length(min_value=1)),
         "CNPJ_FUNDO_CLASSE": Column(str, nullable=False, checks=Check.str_matches(cnpj_regex)),
-        "ID_SUBCLASSE": Column(str, nullable=False, required=False),
+        "ID_SUBCLASSE": Column(str, nullable=True),
         "DT_COMPTC": Column(DateTime, nullable=False),
         "VL_TOTAL": Column(float, nullable=False, checks=Check(lambda s: np.isfinite(s).all())),
         "VL_QUOTA": Column(float, nullable=False, checks=Check(lambda s: np.isfinite(s).all())),

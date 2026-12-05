@@ -1,5 +1,4 @@
 
-import os
 from datetime import date
 from itertools import cycle
 from pathlib import Path
@@ -58,10 +57,10 @@ def log_retry_exhausted(retry_state) -> None:
     raise exception
 
 class Downloader:
-    def __init__(self, store_folder: str | None = None):
+    def __init__(self):
         self.headers = {}
         self.store_folder = settings.storage.bronze / f"collected_at={date.today():%Y-%m-%d}"
-        os.makedirs(self.store_folder, exist_ok=True)
+        self.store_folder.mkdir(parents=True, exist_ok=True)
 
     @retry(
             stop=stop_after_attempt(5),
@@ -92,7 +91,7 @@ class Downloader:
 
         if subfolder:
             path /= Path(subfolder)
-            os.makedirs(path, exist_ok=True)
+            path.mkdir(parents=True, exist_ok=True)
 
         file_path = path / Path(url).name
         with open(file_path, "wb") as f:
