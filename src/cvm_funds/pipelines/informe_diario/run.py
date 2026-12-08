@@ -15,7 +15,7 @@ def extract_hash(file_paths: Path | list[Path]) -> str:
 
     for p in sorted(paths):
         with open(p, "rb") as f:
-            fhash = hashlib.md5(f.read()).hexdigest()
+            fhash = hashlib.file_digest(f, "md5").hexdigest()       # read files by chunks
 
         logger.debug(f"{p} produced {fhash}")
         hashes += fhash
@@ -32,7 +32,7 @@ def run_informe_diario(from_date: str | None, to_date: str | None):
         logger.debug(f"DB hash: {db_hash}")
         
         new_hash = extract_hash(csv_paths)
-        logger.debug(f"Produced hash: {db_hash}")
+        logger.debug(f"Produced hash: {new_hash}")
 
         if new_hash == db_hash:
             logger.success("No new files were identified")

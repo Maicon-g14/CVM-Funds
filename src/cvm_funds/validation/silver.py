@@ -1,42 +1,44 @@
 from datetime import datetime
 
-import numpy as np
-from pandera import Check, Date
+import pandas as pd
 from pandera.errors import SchemaErrors
-from pandera.pandas import Column, DataFrameSchema, DateTime
+from pandera.pandas import Check, Column, DataFrameSchema, Date
 
+from cvm_funds.pipelines.informe_diario.contract import SILVER_DTYPES
 from cvm_funds.settings import settings
 
 cnpj_regex = r"^\d{2}\.\d{3}\.\d{3}/\d{4}-\d{2}$"
 
 funds_schema = DataFrameSchema(
     columns={
-        "TP_FUNDO_CLASSE": Column(str, checks=Check.str_length(min_value=1)),
+        "TP_FUNDO_CLASSE": Column(str, checks=Check.str_length(min_value=1, max_value=20)),
         "CNPJ_FUNDO_CLASSE": Column(str, checks=Check.str_matches(cnpj_regex)),
-        "ID_SUBCLASSE": Column(str, nullable=True),
-        "DT_COMPTC": Column(DateTime),
-        "VL_TOTAL": Column(float, checks=Check(np.isfinite, name="finite")),
-        "VL_QUOTA": Column(float, checks=Check(np.isfinite, name="finite")),
-        "VL_PATRIM_LIQ": Column(float, checks=Check(np.isfinite, name="finite")),
-        "CAPTC_DIA": Column(float, checks=Check.ge(0)),
-        "RESG_DIA": Column(float, checks=Check.ge(0)),
-        "NR_COTST": Column(int, checks=Check.ge(0)),
-        "PROCESSED_AT": Column(Date)
+        "ID_SUBCLASSE": Column(str, nullable=True, checks=Check.str_length(max_value=15)),
+        "DT_COMPTC": Column(SILVER_DTYPES["DT_COMPTC"]),
+        "VL_TOTAL": Column(SILVER_DTYPES["VL_TOTAL"]),
+        "VL_QUOTA": Column(SILVER_DTYPES["VL_QUOTA"]),
+        "VL_PATRIM_LIQ": Column(SILVER_DTYPES["VL_PATRIM_LIQ"]),
+        "CAPTC_DIA": Column(SILVER_DTYPES["CAPTC_DIA"], checks=Check.ge(0)),
+        "RESG_DIA": Column(SILVER_DTYPES["RESG_DIA"], checks=Check.ge(0)),
+        "NR_COTST": Column(
+            SILVER_DTYPES["NR_COTST"],
+            checks=Check.in_range(0, 9_999_999_999),
+        ),
+        "PROCESSED_AT": Column(Date),
     },
     strict=True,
     unique_column_names=True,
     unique=[
-        "TP_FUNDO_CLASSE",
+        "DT_COMPTC",
         "CNPJ_FUNDO_CLASSE",
         "ID_SUBCLASSE",
-        "DT_COMPTC",
-        "PROCESSED_AT",
+        "TP_FUNDO_CLASSE",
     ],
     report_duplicates="all",
 )
 
 
-def validate_silver(df):
+def validate_silver(df: pd.DataFrame) -> pd.DataFrame:
     try:
         return funds_schema.validate(df, lazy=True)
     except SchemaErrors as e:

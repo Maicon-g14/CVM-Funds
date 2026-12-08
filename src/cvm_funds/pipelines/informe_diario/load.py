@@ -2,12 +2,38 @@ from datetime import date
 from pathlib import Path
 
 import pandas as pd
-from joblib import Parallel, delayed
+import pyarrow as pa
+import pyarrow.compute as pc
 from loguru import logger
 from tqdm import tqdm
 
+from cvm_funds.pipelines.informe_diario.contract import SILVER_DTYPES
 from cvm_funds.settings import settings
 from cvm_funds.validation.silver import validate_silver
+
+
+def cast_csv_column(values: pd.Series, dtype: pd.ArrowDtype, file_path: Path) -> pd.Series:
+    data_type = dtype.pyarrow_dtype
+    raw = pa.array(values, type=pa.string())
+
+    try:
+        converted = pc.cast(raw, data_type, safe=True)
+        return pd.Series(converted, index=values.index, dtype=dtype)
+    
+    except pa.ArrowInvalid:
+        # to locate the bad values
+        e_group = []
+        for index, value in zip(values.index, raw, strict=True):
+            try:
+                value.cast(data_type, safe=True)
+            except pa.ArrowInvalid as exc:
+                e_group.append(exc)
+                logger.error(
+                    f"{file_path}: column {values.name}, record {index + 1}: "
+                    f"cannot convert {value.as_py()!r} to {data_type}"
+                )
+        
+        raise ExceptionGroup(f"Error in column conversion on {file_path}", e_group)
 
 
 class ParseData:
@@ -17,45 +43,52 @@ class ParseData:
         self.store_folder.mkdir(parents=True, exist_ok=True)
 
     def load_csv(self, file_path: Path) -> pd.DataFrame:
-        df = pd.read_csv(file_path, sep=";", encoding="latin-1", quotechar="'")
-
         column_mapping = {
             "CNPJ_FUNDO": "CNPJ_FUNDO_CLASSE",
             "TP_FUNDO": "TP_FUNDO_CLASSE",
         }
 
-        ren_df = df.rename(columns=column_mapping)
+        df = pd.read_csv(
+            file_path,
+            sep=";",
+            encoding="latin-1",
+            quotechar="'",
+            dtype="string",
+            keep_default_na=False,
+            na_values=[""],
+        ).rename(columns=column_mapping)
 
-        if "ID_SUBCLASSE" not in ren_df.columns:
-            ren_df["ID_SUBCLASSE"] = pd.Series(pd.NA, index=ren_df.index, dtype="string")
+        if df.empty:
+            raise ValueError(f"{file_path}: no informe diário records")
+        if df.columns.has_duplicates:
+            raise ValueError(f"{file_path}: duplicate columns after normalizing the header - {list(df.columns)}")
 
-        if ren_df.columns.has_duplicates:
-            logger.debug(f"{list(df.columns)} renamed to {list(ren_df.columns)} from {file_path}")
-            raise ValueError(f"Duplicated column names found: {list(ren_df.columns)} in {file_path}")
+        if "ID_SUBCLASSE" not in df:
+            df["ID_SUBCLASSE"] = pd.Series(pd.NA, index=df.index, dtype="string")
 
-        return ren_df
+        for column_name, dtype in SILVER_DTYPES.items():
+            df[column_name] = cast_csv_column(df[column_name], dtype, file_path)
 
-    def load_data(self, files_path: list[Path] | None = None) -> Path:
+        df = df.drop_duplicates()
+        df["PROCESSED_AT"] = date.today()
+        return df
+
+    def load_data(self, files_path: list[Path] | None = None) -> list[Path]:
+        processed_paths = []
         if not files_path:
             files_path = list(self.default_load_path.glob("*.csv"))
 
         logger.debug(f"Files to parse: {files_path}")
         
-        dfs = Parallel(n_jobs=-1, backend="threading")(
-            delayed(self.load_csv)(p) for p in tqdm(files_path, desc="Parsing files")
-        )
+        for file_path in tqdm(files_path, desc="Parsing files"):
+            df = validate_silver(self.load_csv(file_path))
+            
+            if df["DT_COMPTC"].max().replace(day=1) != df["DT_COMPTC"].min().replace(day=1):
+                raise ValueError(f"{file_path}: expected only one report month per file")
 
-        df = pd.concat(dfs).reset_index(drop=True)
-        logger.debug(f"{len(df)} lines were parsed")
+            output_path = self.store_folder / f"cvm_funds_{report_month:%Y%m}.parquet"
+            df.to_parquet(output_path, engine="pyarrow", index=False)
+            logger.debug(f"Stored {len(df)} rows to {output_path}")
+            processed_paths.append(output_path)
 
-        df["DT_COMPTC"] = pd.to_datetime(df["DT_COMPTC"], errors="raise")
-        df["PROCESSED_AT"] = date.today()
-
-        df.drop_duplicates(inplace=True)    # there are rows entirely duplicated
-
-        validate_silver(df)
-
-        file_path = self.store_folder / "cvm_funds.parquet"
-        df.to_parquet(file_path, index=False, engine="pyarrow")
-
-        return file_path
+        return processed_paths
