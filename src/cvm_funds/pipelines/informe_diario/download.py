@@ -72,4 +72,9 @@ def download_files(from_date: str | None, to_date: str | None) -> list[Path]:
     urls = mount_urls(date_ranges)
 
     d = Downloader()
-    return d.download_with_concurrency(urls, subfolder="zip/")
+    paths = d.download_with_concurrency(urls, subfolder="zip/")
+
+    if not paths:
+        raise ValueError("No files were downloaded!")
+
+    return paths

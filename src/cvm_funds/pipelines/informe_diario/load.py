@@ -5,7 +5,6 @@ import pandas as pd
 import pyarrow as pa
 import pyarrow.compute as pc
 from loguru import logger
-from tqdm import tqdm
 
 from cvm_funds.pipelines.informe_diario.contract import SILVER_DTYPES
 from cvm_funds.settings import settings
@@ -38,7 +37,6 @@ def cast_csv_column(values: pd.Series, dtype: pd.ArrowDtype, file_path: Path) ->
 
 class ParseData:
     def __init__(self) -> None:
-        self.default_load_path = settings.storage.bronze / f"collected_at={date.today():%Y-%m-%d}"
         self.store_folder = settings.storage.silver / f"processed_at={date.today():%Y-%m-%d}"
         self.store_folder.mkdir(parents=True, exist_ok=True)
 
@@ -73,22 +71,16 @@ class ParseData:
         df["PROCESSED_AT"] = date.today()
         return df
 
-    def load_data(self, files_path: list[Path] | None = None) -> list[Path]:
-        processed_paths = []
-        if not files_path:
-            files_path = list(self.default_load_path.glob("*.csv"))
-
-        logger.debug(f"Files to parse: {files_path}")
+    def process_file(self, file_path: Path) -> Path:
+        df = validate_silver(self.load_csv(file_path))
+        min_boundary = df["DT_COMPTC"].min().replace(day=1)
+        max_boundary = df["DT_COMPTC"].max().replace(day=1)
         
-        for file_path in tqdm(files_path, desc="Parsing files"):
-            df = validate_silver(self.load_csv(file_path))
-            
-            if df["DT_COMPTC"].max().replace(day=1) != df["DT_COMPTC"].min().replace(day=1):
-                raise ValueError(f"{file_path}: expected only one report month per file")
+        if min_boundary != max_boundary:
+            raise ValueError(f"{file_path}: expected only one report month per file")
 
-            output_path = self.store_folder / f"cvm_funds_{report_month:%Y%m}.parquet"
-            df.to_parquet(output_path, engine="pyarrow", index=False)
-            logger.debug(f"Stored {len(df)} rows to {output_path}")
-            processed_paths.append(output_path)
+        output_path = self.store_folder / f"cvm_funds_{min_boundary:%Y%m}.parquet"
+        df.to_parquet(output_path, engine="pyarrow", index=False)
+        logger.debug(f"Stored {len(df)} rows to {output_path}")
 
-        return processed_paths
+        return output_path

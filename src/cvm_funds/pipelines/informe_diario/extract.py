@@ -8,12 +8,10 @@ from tqdm import tqdm
 from cvm_funds.settings import settings
 
 
-def extract_archives(compressed_paths: Path | list[Path]) -> list[Path]:
+def extract_archives(compressed_paths: list[Path]) -> list[Path]:
     dest_folder = settings.storage.bronze / f"collected_at={date.today():%Y-%m-%d}/extracted/"
     dest_folder.mkdir(parents=True, exist_ok=True)
     shutil.rmtree(dest_folder)
-
-    compressed_paths = [compressed_paths] if isinstance(compressed_paths, Path) else compressed_paths
 
     for p in tqdm(compressed_paths, desc="Extracting files"):
         logger.debug(f"Extracting {p}")
