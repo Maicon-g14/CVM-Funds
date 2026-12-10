@@ -4,6 +4,8 @@ This Python pipeline loads daily investment fund reports from Brazil's Comissão
 
 Each Silver row represents one daily observation, identified by report date, fund or class CNPJ (Brazilian entity identifier), subclass ID, and fund type. Older reports may omit the subclass ID.
 
+[Data discovery](doc/discovery.md) covers the CVM source, the pipeline's data decisions, and the proposed Gold metrics.
+
 ## Run locally
 
 Use Python 3.13, [uv](https://docs.astral.sh/uv/), and Docker Compose. Run these commands from the repository root.
@@ -21,7 +23,7 @@ docker compose exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -
 uv run cvm-funds --from-date 202611 --to-date 202611
 ```
 
-With neither date option, the pipeline downloads the current month and the previous 11 months, as configured by `pipeline.restatement_period` in `config.yaml`. If the current month's ZIP returns HTTP 404, the pipeline processes the 11 previous months looking for data re-presentation. Supported history begins in January 2021.
+With neither date option, the pipeline attempts to download the current month and the previous 11 months, as configured by `pipeline.restatement_period` in `config.yaml`. The current month's ZIP can contain partial data. If it returns HTTP 404, the pipeline processes the previous months and applies any revisions it finds. Supported history begins in January 2021.
 
 PostgreSQL runs the scripts in `sql/` when it initializes an empty volume. If the volume is already initialized and the tables are missing, apply the scripts explicitly.
 
