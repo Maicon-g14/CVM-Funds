@@ -25,7 +25,8 @@ def gen_date_ranges(from_str: str | None = None, to_str: str | None = None) -> l
 
     try:
         if not from_str and not to_str:
-            from_date = to_date - relativedelta(months=settings.pipeline.restatement_period)
+            to_date = curr_date.replace(day=1)
+            from_date = to_date - relativedelta(months=settings.pipeline.restatement_period - 1)
 
         if to_str:
             to_date = datetime.strptime(to_str, "%Y%m")
