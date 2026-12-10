@@ -28,11 +28,12 @@ def cli(
         verbose: bool = False
     ):
     """
-    An ETL pipeline for CVM investment fund data.
-    It downloads and reprocesses the last N months worth of data
-    (declared on ./config.yaml)
-    
-    A custom period can be set with from-date/to-date arguments
+    Load daily investment fund reports from the CVM.
+
+    By default, download the current month and the preceding months in the
+    window configured by pipeline.restatement_period in config.yaml.
+    If the current month's ZIP returns HTTP 404, still process the previous months.
+    Set --from-date or --to-date to request a custom period.
     """
     try:
         configure_logging(verbose)

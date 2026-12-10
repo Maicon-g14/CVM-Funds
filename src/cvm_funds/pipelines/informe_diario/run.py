@@ -38,7 +38,7 @@ def run_informe_diario(from_date: str | None, to_date: str | None):
                 continue
 
             parser = ParseData()
-            parquet_path = parser.process_file(p)
+            parquet_path = parser.process_file(p, local_report_month)
             
             logger.success(f"Parquet data successfully generated on {parquet_path}")
 

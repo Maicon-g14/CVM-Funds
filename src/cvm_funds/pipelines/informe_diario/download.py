@@ -4,6 +4,7 @@ from pathlib import Path
 import pandas as pd
 from dateutil.relativedelta import relativedelta
 from loguru import logger
+from requests import HTTPError
 
 from cvm_funds.adapters.downloader import Downloader
 from cvm_funds.settings import settings
@@ -70,9 +71,18 @@ def mount_urls(date_ranges: list[str]) -> list[str]:
 def download_files(from_date: str | None, to_date: str | None) -> list[Path]:
     date_ranges = gen_date_ranges(from_date, to_date)
     urls = mount_urls(date_ranges)
+    current_url = urls.pop() if not from_date and not to_date and urls else None
 
     d = Downloader()
     paths = d.download_with_concurrency(urls, subfolder="zip/")
+
+    if current_url:
+        try:
+            paths.append(d.download_file(current_url, subfolder="zip/"))
+        except HTTPError as exc:
+            if exc.response is None or exc.response.status_code != 404:
+                raise
+            logger.info("Current month's CVM file is not available yet!")
 
     if not paths:
         raise ValueError("No files were downloaded!")

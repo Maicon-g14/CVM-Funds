@@ -71,15 +71,17 @@ class ParseData:
         df["PROCESSED_AT"] = date.today()
         return df
 
-    def process_file(self, file_path: Path) -> Path:
+    def process_file(self, file_path: Path, report_month: date) -> Path:
         df = validate_silver(self.load_csv(file_path))
         min_boundary = df["DT_COMPTC"].min().replace(day=1)
         max_boundary = df["DT_COMPTC"].max().replace(day=1)
         
         if min_boundary != max_boundary:
             raise ValueError(f"{file_path}: expected only one report month per file")
+        if report_month != min_boundary:
+            raise ValueError(f"{file_path}: {report_month=} differs from intra-file month {min_boundary}")
 
-        output_path = self.store_folder / f"cvm_funds_{min_boundary:%Y%m}.parquet"
+        output_path = self.store_folder / f"cvm_funds_{report_month:%Y%m}.parquet"
         df.to_parquet(output_path, engine="pyarrow", index=False)
         logger.debug(f"Stored {len(df)} rows to {output_path}")
 
