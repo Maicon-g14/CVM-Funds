@@ -1,0 +1,11 @@
+*
+!Dockerfile
+!pyproject.toml
+!uv.lock
+!README.md
+!LICENSE
+!config.yaml
+!src/
+!src/**
+**/__pycache__/
+**/*.py[cod]

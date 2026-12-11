@@ -9,7 +9,7 @@ from cvm_funds.settings import settings
 
 
 def extract_archives(compressed_paths: list[Path]) -> list[Path]:
-    dest_folder = settings.storage.bronze / f"collected_at={date.today():%Y-%m-%d}/extracted/"
+    dest_folder = settings.storage.root / "extracted" / f"collected_at={date.today():%Y-%m-%d}"
     dest_folder.mkdir(parents=True, exist_ok=True)
     shutil.rmtree(dest_folder)
 

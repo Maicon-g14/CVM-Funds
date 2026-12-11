@@ -12,16 +12,29 @@ services:
       - "127.0.0.1:${DB__PORT:-5432}:5432"
 
     volumes:
-      - postgres_data:/var/lib/postgresql
+      - ./data/postgres:/var/lib/postgresql
       - ./sql:/docker-entrypoint-initdb.d:ro
 
     healthcheck:
       test:
         - CMD-SHELL
-        - pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"
+        - pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"
       interval: 5s
       timeout: 5s
       retries: 10
 
-volumes:
-  postgres_data:
+  app:
+    build: .
+    profiles: [pipeline]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DB__HOST: postgres
+      DB__PORT: "5432"
+      DB__NAME: ${DB__NAME}
+      DB__USER: ${DB__USER}
+      DB__PASSWORD: ${DB__PASSWORD}
+      NOTIFY__WEBHOOK_URL: ${NOTIFY__WEBHOOK_URL}
+    volumes:
+      - ./data/bronze:/app/data/bronze
