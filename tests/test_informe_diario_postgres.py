@@ -30,7 +30,7 @@ def postgres_dsn():
         assert database.endswith("_test") and reports is None and state is None, (
             "Use a fresh, disposable database whose name ends in _test"
         )
-        for script in sorted((Path(__file__).resolve().parents[1] / "sql").glob("00[123]_*.sql")):
+        for script in sorted((Path(__file__).resolve().parents[1] / "sql").glob("[0-9][0-9][0-9]_*.sql")):
             conn.execute(script.read_text())
 
     return dsn
@@ -59,7 +59,7 @@ def test_monthly_publication_and_rollback(postgres_dsn, local_settings, monkeypa
     def snapshot():
         with psycopg.connect(dsn) as conn:
             rows = conn.execute(
-                "SELECT dt_comptc, vl_quota FROM silver.daily_fund_report ORDER BY dt_comptc"
+                "SELECT dt_comptc, vl_quota, vl_total FROM silver.daily_fund_report ORDER BY dt_comptc"
             ).fetchall()
             state = conn.execute(
                 "SELECT report_month, source_sha256, row_count "
@@ -79,7 +79,7 @@ def test_monthly_publication_and_rollback(postgres_dsn, local_settings, monkeypa
     serve("202611", ROW, ROW.replace("2026-11-01", "2026-11-02"))
     run.run_informe_diario("202610", "202611")
     first_rows, first_state, first_metrics = snapshot()
-    assert [day for day, _ in first_rows] == [october, november, date(2026, 11, 2)]
+    assert [day for day, _, _ in first_rows] == [october, november, date(2026, 11, 2)]
     assert [(month, count) for month, _, count in first_state] == [(october, 1), (november, 2)]
     assert first_metrics == [
         (october, Decimal("0.00"), Decimal("10.00"), october, 1),
@@ -95,18 +95,18 @@ def test_monthly_publication_and_rollback(postgres_dsn, local_settings, monkeypa
         run.run_informe_diario("202610", "202611")
     assert snapshot() == (first_rows, first_state, first_metrics)
 
-    # Replace November and verify that the row removed at the source disappears.
-    corrected = ROW.replace("1.123456789012;10.00;0.00;", "2.123456789012;12.50;0.25;")
+    # Replace November with one revised row that has no portfolio value and reports a redemption.
+    corrected = "CLASSE;12.345.123/0001-12;;2026-11-01;;2.123456789012;12.50;0.25;1.00;10"
     serve("202611", corrected)
     run.run_informe_diario("202611", "202611")
     corrected_rows, corrected_state, corrected_metrics = snapshot()
-    assert corrected_rows == [first_rows[0], (november, Decimal("2.123456789012"))]
+    assert corrected_rows == [first_rows[0], (november, Decimal("2.123456789012"), None)]
     assert corrected_state[0] == first_state[0]
     assert corrected_state[1][1] != first_state[1][1]
     assert corrected_state[1][2] == 1
     assert corrected_metrics == [
         first_metrics[0],
-        (november, Decimal("0.25"), Decimal("12.50"), november, 1),
+        (november, Decimal("-0.75"), Decimal("12.50"), november, 1),
     ]
 
     # Fail November's hash update after COPY to verify rollback for November alone.
@@ -124,7 +124,7 @@ def test_monthly_publication_and_rollback(postgres_dsn, local_settings, monkeypa
 
     assert any(isinstance(error, psycopg.errors.CheckViolation) for error in exc_info.value.exceptions)
     rows, state, metrics = snapshot()
-    assert rows == [(october, Decimal("3.123456789012")), corrected_rows[1]]
+    assert rows == [(october, Decimal("3.123456789012"), first_rows[0][2]), corrected_rows[1]]
     assert state[0][1] != corrected_state[0][1]
     assert state[1] == corrected_state[1]
     assert metrics == corrected_metrics

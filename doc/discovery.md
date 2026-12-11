@@ -18,6 +18,11 @@ The archive month refers to the observation dates. The current month's archive c
 - **Validation before publication.** The parser drops identical rows and Pandera rejects repeated business keys that survive deduplication. Before writing the Parquet, the parser checks that every report date belongs to the expected month. This keeps the incoming rows aligned with the month the database load replaces. [Silver validation](../src/cvm_funds/validation/silver.py) · [CSV parser](../src/cvm_funds/pipeline/load.py)
 - **Monthly revisions.** The pipeline hashes each extracted CSV with SHA-256 and compares it with the last successful load for that month. An unchanged hash skips processing. When the hash changes, the pipeline writes the Parquet, then replaces the month's rows and updates its load state in one PostgreSQL transaction. Replacing the month removes rows the source has withdrawn. A rollback preserves the previous database rows and hash. [Pipeline](../src/cvm_funds/pipeline/run.py) · [Database load](../src/cvm_funds/pipeline/db.py)
 
+### Historical validation findings
+
+- **June 2025.** One report omitted the portfolio value (`VL_TOTAL`) but recorded a redemption of BRL 54,005,267.81. Silver stores the missing portfolio value as `NULL` and preserves the redemption. Gold uses subscriptions, redemptions, and net assets to calculate its metrics. [PostgreSQL migration](../sql/004_allow_null_vl_total.sql)
+- **September 2024, January 2025, and February 2025.** The inspected archives contained 3, 1, and 10 conflicting daily keys, respectively. The rows disagree on unit value and net assets, and some also disagree on portfolio value. The CSVs provide no row-level version to resolve the conflicts. Silver rejects each affected month and preserves its previous load when one exists. On a first load, those months remain absent from Gold until the source provides valid reports.
+
 ## Gold metrics
 
 - **Monthly net inflows.** Sum daily subscriptions (`CAPTC_DIA`) minus daily redemptions (`RESG_DIA`) per CNPJ and reporting month. For example, two daily net inflows of `+60` and `-20` give a monthly total of `+40` if those are the only observations for the month.

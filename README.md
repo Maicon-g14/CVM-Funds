@@ -49,11 +49,24 @@ PostgreSQL runs the scripts in `sql/` when it initializes an empty data director
 docker compose exec postgres sh -c '
   psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 --single-transaction \
     -f /docker-entrypoint-initdb.d/001_create_schemas.sql \
-    -f /docker-entrypoint-initdb.d/002_create_tables.sql
+    -f /docker-entrypoint-initdb.d/002_create_tables.sql \
+    -f /docker-entrypoint-initdb.d/004_allow_null_vl_total.sql
 '
 ```
 
 These scripts create missing database objects. Use a versioned migration to change an existing table.
+
+### Allow missing portfolio values in an existing database
+
+If the database was initialized before migration 004, apply it before retrying the June 2025 report. A newly initialized database already has this change.
+
+```sh
+docker compose exec -T postgres sh -c '
+  psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 --single-transaction \
+    -f /docker-entrypoint-initdb.d/004_allow_null_vl_total.sql
+'
+docker compose run --build --rm app --from-date 202506 --to-date 202506
+```
 
 ### Migrate from the previous named volume
 
@@ -61,7 +74,7 @@ Export the source database while the old PostgreSQL container is still using its
 
 ```sh
 mkdir -p data/backups
-docker compose exec -T postgres sh -c +  'pg_dump -Fc -U "$POSTGRES_USER" -d "$POSTGRES_DB"' > data/backups/cvm_funds.dump
+docker compose exec -T postgres sh -c 'pg_dump -Fc -U "$POSTGRES_USER" -d "$POSTGRES_DB"' > data/backups/cvm_funds.dump
 ```
 
 Switch to the new Compose configuration and start PostgreSQL with an empty `data/postgres` directory. Restore into a new database so the initialization scripts and the dump can each create their own objects.

@@ -15,7 +15,7 @@ funds_schema = DataFrameSchema(
         "CNPJ_FUNDO_CLASSE": Column(str, checks=Check.str_matches(cnpj_regex)),
         "ID_SUBCLASSE": Column(str, nullable=True, checks=Check.str_length(max_value=15)),
         "DT_COMPTC": Column(SILVER_DTYPES["DT_COMPTC"]),
-        "VL_TOTAL": Column(SILVER_DTYPES["VL_TOTAL"]),
+        "VL_TOTAL": Column(SILVER_DTYPES["VL_TOTAL"], nullable=True),
         "VL_QUOTA": Column(SILVER_DTYPES["VL_QUOTA"]),
         "VL_PATRIM_LIQ": Column(SILVER_DTYPES["VL_PATRIM_LIQ"]),
         "CAPTC_DIA": Column(SILVER_DTYPES["CAPTC_DIA"], checks=Check.ge(0)),

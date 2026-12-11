@@ -42,3 +42,6 @@ notebook = [
     "jupyterlab>=4.6.7",
     "matplotlib>=3.11.2",
 ]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
