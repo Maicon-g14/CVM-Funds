@@ -45,6 +45,8 @@ def cli(
             notifier.notify_success(
                 pipeline="CVM Funds"
             )
+
+        logger.success("Done!")
         
     except Exception as e:
         notifier.notify_failure(

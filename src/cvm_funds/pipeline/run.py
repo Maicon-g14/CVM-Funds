@@ -16,7 +16,7 @@ from cvm_funds.settings import settings
 def extract_hash(fp: Path) -> bytes:
     with open(fp, "rb") as f:
         fhash = hashlib.file_digest(f, "sha256").digest()       # read files by chunks
-        logger.debug(f"{fp.stem} produced {fhash}")
+        logger.debug(f"{fp.stem} produced {fhash.hex()}")
 
     return fhash
 
@@ -34,13 +34,13 @@ def run_informe_diario(from_date: str | None, to_date: str | None):
             db_hash = db.get_month_hash(local_report_month)
 
             if db_hash == local_hash:
-                logger.debug(f"Skipping {db_hash}")
+                logger.debug(f"Skipping {db_hash.hex()}")
                 continue
 
             parser = ParseData()
             parquet_path = parser.process_file(p, local_report_month)
             
-            logger.success(f"Parquet data successfully generated on {parquet_path}")
+            logger.debug(f"Parquet data successfully generated on {parquet_path}")
 
             with db.connect() as conn:
                 row_count = db.add_or_replace_month(conn, local_report_month, parquet_path)
