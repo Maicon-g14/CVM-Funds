@@ -8,7 +8,7 @@ from requests import HTTPError
 
 @pytest.fixture
 def download_module(local_settings, monkeypatch):
-    from cvm_funds.pipelines.informe_diario import download
+    from cvm_funds.pipeline import download
 
     clock = Mock(wraps=datetime)
     monkeypatch.setattr(download, "datetime", clock)
@@ -96,7 +96,7 @@ def test_default_download_fails_if_no_zip_was_downloaded(download_module, reques
 
 def test_empty_zip_fails_extraction(local_settings, tmp_path):
     """Fail when a valid ZIP contains no files to process."""
-    from cvm_funds.pipelines.informe_diario.extract import extract_archives
+    from cvm_funds.pipeline.extract import extract_archives
 
     path = tmp_path / "empty.zip"
     with ZipFile(path, "w"):

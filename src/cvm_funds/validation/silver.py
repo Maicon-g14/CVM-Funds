@@ -4,7 +4,7 @@ import pandas as pd
 from pandera.errors import SchemaErrors
 from pandera.pandas import Check, Column, DataFrameSchema, Date
 
-from cvm_funds.pipelines.informe_diario.contract import SILVER_DTYPES
+from cvm_funds.pipeline.contract import SILVER_DTYPES
 from cvm_funds.settings import settings
 
 cnpj_regex = r"^\d{2}\.\d{3}\.\d{3}/\d{4}-\d{2}$"

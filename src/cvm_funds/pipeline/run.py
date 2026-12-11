@@ -6,10 +6,10 @@ from pathlib import Path
 from loguru import logger
 from tqdm import tqdm
 
-from cvm_funds.pipelines.informe_diario.db import DB
-from cvm_funds.pipelines.informe_diario.download import download_files
-from cvm_funds.pipelines.informe_diario.extract import extract_archives
-from cvm_funds.pipelines.informe_diario.load import ParseData
+from cvm_funds.pipeline.db import DB
+from cvm_funds.pipeline.download import download_files
+from cvm_funds.pipeline.extract import extract_archives
+from cvm_funds.pipeline.load import ParseData
 from cvm_funds.settings import settings
 
 

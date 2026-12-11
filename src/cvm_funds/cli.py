@@ -5,7 +5,7 @@ from loguru import logger
 
 from cvm_funds.logging import configure_logging
 from cvm_funds.notifications.slack import SlackNotifier
-from cvm_funds.pipelines.informe_diario.run import run_informe_diario
+from cvm_funds.pipeline.run import run_informe_diario
 from cvm_funds.settings import settings
 
 app = typer.Typer()

@@ -6,7 +6,7 @@ import pyarrow as pa
 import pyarrow.compute as pc
 from loguru import logger
 
-from cvm_funds.pipelines.informe_diario.contract import SILVER_DTYPES
+from cvm_funds.pipeline.contract import SILVER_DTYPES
 from cvm_funds.settings import settings
 from cvm_funds.validation.silver import validate_silver
 

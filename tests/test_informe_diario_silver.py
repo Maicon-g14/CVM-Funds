@@ -16,7 +16,7 @@ ROW = "CLASSE;12.345.123/0001-12;0001;2026-11-01;999999999999999.99;1.1234567890
 @pytest.fixture
 def loader(local_settings):
     """Create a parser that writes under the temporary storage root."""
-    from cvm_funds.pipelines.informe_diario.load import ParseData
+    from cvm_funds.pipeline.load import ParseData
 
     return ParseData()
 
@@ -136,7 +136,7 @@ def test_pandera_rejects_float_measure_without_coercing_it(tmp_path, loader):
 
 def test_extract_hash_returns_sha256_bytes(tmp_path, local_settings):
     """Return the binary SHA-256 digest for known file contents."""
-    from cvm_funds.pipelines.informe_diario.run import extract_hash
+    from cvm_funds.pipeline.run import extract_hash
 
     path = tmp_path / "sample.txt"
     path.write_bytes(b"abc")
