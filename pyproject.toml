@@ -1,6 +1,6 @@
 [project]
 name = "cvm-funds"
-version = "0.1.0"
+version = "1.0.0"
 description = "Load Brazilian CVM fund reports into PostgreSQL and analyze monthly fund flows."
 readme = "README.md"
 authors = [
