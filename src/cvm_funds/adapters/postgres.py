@@ -20,7 +20,7 @@ class Postgres:
     def fetch_all(self, query: str, params: tuple | None = None):
         with self.connect() as conn:
             return conn.execute(query, params).fetchall()
-    
+
     def fetch_one(self, query: str, params: tuple | None = None):
         with self.connect() as conn:
             return conn.execute(query, params).fetchone()
