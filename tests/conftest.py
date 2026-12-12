@@ -1,9 +1,12 @@
 import pytest
 
+from cvm_funds.settings import Settings
+
 
 @pytest.fixture
-def local_settings(tmp_path, monkeypatch):
+def local_env(tmp_path, monkeypatch):
     """Load settings with test values and redirect storage to a temporary directory."""
+    monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("STORAGE__ROOT", str(tmp_path / "data"))
     monkeypatch.setenv("CVM__BASE_URL", "https://example.invalid")
     monkeypatch.setenv("PIPELINE__WORKERS", "1")
@@ -13,6 +16,8 @@ def local_settings(tmp_path, monkeypatch):
     monkeypatch.setenv("DB__NAME", "test")
     monkeypatch.setenv("DB__USER", "test")
     monkeypatch.setenv("DB__PASSWORD", "test")
-    from cvm_funds.settings import settings
 
-    monkeypatch.setattr(settings.storage, "root", tmp_path / "data")
+
+@pytest.fixture
+def local_settings(local_env):
+    return Settings()

@@ -30,13 +30,17 @@ def postgres_dsn():
         assert database.endswith("_test") and reports is None and state is None, (
             "Use a fresh, disposable database whose name ends in _test"
         )
-        for script in sorted((Path(__file__).resolve().parents[1] / "sql").glob("[0-9][0-9][0-9]_*.sql")):
+        for script in sorted(
+            (Path(__file__).resolve().parents[1] / "sql").glob("[0-9][0-9][0-9]_*.sql")
+        ):
             conn.execute(script.read_text())
 
     return dsn
 
 
-def test_monthly_publication_and_rollback(postgres_dsn, local_settings, monkeypatch, requests_mock):
+def test_monthly_publication_and_rollback(
+    postgres_dsn, local_settings, monkeypatch, requests_mock
+):
     """Reflect committed revisions in Silver and Gold and preserve both after rollback."""
     from cvm_funds.pipeline import download, run
 
@@ -46,13 +50,16 @@ def test_monthly_publication_and_rollback(postgres_dsn, local_settings, monkeypa
     monkeypatch.setattr(download, "datetime", clock)
     monkeypatch.setattr(run.DB, "connect", lambda self: psycopg.connect(dsn))
 
-    def serve(month, *rows):
+    base_url = local_settings.cvm.base_url
+
+    def serve(month, *rows, member_month=None):
         name = f"inf_diario_fi_{month}"
+        member_name = f"inf_diario_fi_{member_month}" if member_month else name
         buffer = BytesIO()
         with ZipFile(buffer, "w") as archive:
-            archive.writestr(f"{name}.csv", "\n".join((HEADER, *rows)) + "\n")
+            archive.writestr(f"{member_name}.csv", "\n".join((HEADER, *rows)) + "\n")
         requests_mock.get(
-            f"{run.settings.cvm.base_url}/dados/FI/DOC/INF_DIARIO/DADOS/{name}.zip",
+            f"{base_url}/dados/FI/DOC/INF_DIARIO/DADOS/{name}.zip",
             content=buffer.getvalue(),
         )
 
@@ -77,10 +84,13 @@ def test_monthly_publication_and_rollback(postgres_dsn, local_settings, monkeypa
     oct_row = ROW.replace("2026-11-01", "2026-10-01")
     serve("202610", oct_row)
     serve("202611", ROW, ROW.replace("2026-11-01", "2026-11-02"))
-    run.run_informe_diario("202610", "202611")
+    run.run_informe_diario("202610", "202611", local_settings)
     first_rows, first_state, first_metrics = snapshot()
     assert [day for day, _, _ in first_rows] == [october, november, date(2026, 11, 2)]
-    assert [(month, count) for month, _, count in first_state] == [(october, 1), (november, 2)]
+    assert [(month, count) for month, _, count in first_state] == [
+        (october, 1),
+        (november, 2),
+    ]
     assert first_metrics == [
         (october, Decimal("0.00"), Decimal("10.00"), october, 1),
         (november, Decimal("0.00"), Decimal("10.00"), date(2026, 11, 2), 2),
@@ -91,16 +101,21 @@ def test_monthly_publication_and_rollback(postgres_dsn, local_settings, monkeypa
         pytest.fail("An unchanged hash must skip the parser")
 
     with monkeypatch.context() as patch:
-        patch.setattr(run.ParseData, "process_file", unexpected_processing)
-        run.run_informe_diario("202610", "202611")
+        patch.setattr(run.ReportParser, "process_file", unexpected_processing)
+        run.run_informe_diario("202610", "202611", local_settings)
     assert snapshot() == (first_rows, first_state, first_metrics)
 
     # Replace November with one revised row that has no portfolio value and reports a redemption.
-    corrected = "CLASSE;12.345.123/0001-12;;2026-11-01;;2.123456789012;12.50;0.25;1.00;10"
+    corrected = (
+        "CLASSE;12.345.123/0001-12;;2026-11-01;;2.123456789012;12.50;0.25;1.00;10"
+    )
     serve("202611", corrected)
-    run.run_informe_diario("202611", "202611")
+    run.run_informe_diario("202611", "202611", local_settings)
     corrected_rows, corrected_state, corrected_metrics = snapshot()
-    assert corrected_rows == [first_rows[0], (november, Decimal("2.123456789012"), None)]
+    assert corrected_rows == [
+        first_rows[0],
+        (november, Decimal("2.123456789012"), None),
+    ]
     assert corrected_state[0] == first_state[0]
     assert corrected_state[1][1] != first_state[1][1]
     assert corrected_state[1][2] == 1
@@ -112,22 +127,45 @@ def test_monthly_publication_and_rollback(postgres_dsn, local_settings, monkeypa
     # Fail November's hash update after COPY to verify rollback for November alone.
     original_update = run.DB.update_month_hash
     monkeypatch.setattr(
-        run.DB, "update_month_hash",
+        run.DB,
+        "update_month_hash",
         lambda self, conn, month, digest, count: original_update(
             self, conn, month, b"invalid" if month == november else digest, count
         ),
     )
     serve("202610", oct_row.replace("1.123456789012", "3.123456789012"))
     serve("202611", ROW)
-    with pytest.raises(ExceptionGroup) as exc_info:
-        run.run_informe_diario("202610", "202611")
+    with pytest.raises(run.MonthlyLoadError, match=r"202611 \(CheckViolation\)"):
+        run.run_informe_diario("202610", "202611", local_settings)
 
-    assert any(isinstance(error, psycopg.errors.CheckViolation) for error in exc_info.value.exceptions)
     rows, state, metrics = snapshot()
-    assert rows == [(october, Decimal("3.123456789012"), first_rows[0][2]), corrected_rows[1]]
+    assert rows == [
+        (october, Decimal("3.123456789012"), first_rows[0][2]),
+        corrected_rows[1],
+    ]
     assert state[0][1] != corrected_state[0][1]
     assert state[1] == corrected_state[1]
     assert metrics == corrected_metrics
+
+    # A bad archive fails the batch while a valid neighboring month still commits.
+    serve("202610", oct_row.replace("1.123456789012", "4.123456789012"))
+    requests_mock.get(
+        f"{base_url}/dados/FI/DOC/INF_DIARIO/DADOS/inf_diario_fi_202611.zip",
+        content=b"corrupt archive",
+    )
+    with pytest.raises(run.MonthlyLoadError, match=r"202611 \(BadZipFile\)"):
+        run.run_informe_diario("202610", "202611", local_settings)
+    after_corrupt = snapshot()
+    assert after_corrupt[0][0][1] == Decimal("4.123456789012")
+    assert after_corrupt[1][0][1] != state[0][1]
+    assert after_corrupt[0][1] == rows[1]
+    assert after_corrupt[1][1] == state[1]
+
+    # A November ZIP must not redirect the replacement to October.
+    serve("202611", oct_row, member_month="202610")
+    with pytest.raises(run.MonthlyLoadError, match=r"202611 \(ValueError\)"):
+        run.run_informe_diario("202611", "202611", local_settings)
+    assert snapshot() == after_corrupt
 
 
 def test_gold_metrics_and_ranking(postgres_dsn):
