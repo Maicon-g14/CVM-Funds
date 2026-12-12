@@ -1,6 +1,3 @@
-
-from datetime import date
-from itertools import cycle
 from pathlib import Path
 
 import requests
@@ -14,35 +11,38 @@ from tenacity import (
 )
 from tqdm import tqdm
 
-from cvm_funds.settings import settings
-
 
 def should_retry(exception: BaseException) -> bool:
-    # timeout/conectivity errors
-    if isinstance(exception, (
-        requests.exceptions.Timeout,
-        requests.exceptions.ConnectionError,
-    )):
+    if isinstance(
+        exception,
+        (
+            requests.exceptions.Timeout,
+            requests.exceptions.ConnectionError,
+        ),
+    ):
         return True
 
-    # HTTP errors
-    if isinstance(exception, requests.exceptions.HTTPError):
+    if (
+        isinstance(exception, requests.exceptions.HTTPError)
+        and exception.response is not None
+    ):
         status_code = exception.response.status_code
 
         return status_code == 429 or 500 <= status_code <= 599
 
     return False
 
+
 def log_retry(retry_state) -> None:
     logger.warning(
-        "Fetch failed {} (attempt {}/{}). URL: {}. Retrying in {:.2f}s. Error: {}",
+        "Fetch failed {} (attempt {}). URL: {}. Retrying in {:.2f}s. Error: {}",
         retry_state.fn.__name__,
         retry_state.attempt_number,
-        retry_state.stop.max_attempt_number,
         retry_state.kwargs.get("url"),
         retry_state.next_action.sleep,
         retry_state.outcome.exception(),
     )
+
 
 def log_retry_exhausted(retry_state) -> None:
     exception = retry_state.outcome.exception()
@@ -56,64 +56,32 @@ def log_retry_exhausted(retry_state) -> None:
 
     raise exception
 
+
 class Downloader:
-    def __init__(self):
-        self.headers = {}
-        self.store_folder = settings.storage.bronze / f"collected_at={date.today():%Y-%m-%d}"
+    def __init__(self, store_folder: Path, workers: int) -> None:
+        self.workers = workers
+        self.store_folder = store_folder
         self.store_folder.mkdir(parents=True, exist_ok=True)
 
     @retry(
-            stop=stop_after_attempt(5),
-            wait=wait_random_exponential(multiplier=1, max=30),
-            reraise=True,        # to show exception at the end of the log
-            before_sleep=log_retry,
-            retry=retry_if_exception(should_retry),
-            retry_error_callback=log_retry_exhausted
+        stop=stop_after_attempt(5),
+        wait=wait_random_exponential(multiplier=1, max=30),
+        reraise=True,
+        before_sleep=log_retry,
+        retry=retry_if_exception(should_retry),
+        retry_error_callback=log_retry_exhausted,
     )
-    def _fetch_url(self, url: str, proxy: str | None) -> requests.Response:
-        proxies = {"http": proxy, "https": proxy} if proxy else None
-        logger.debug(f"Fetching {url=} with {proxy=}")
+    def download_file(self, url: str, headers: dict) -> Path:
+        logger.debug(f"Fetching {url}")
+        response = requests.get(url, headers=headers, timeout=30)
+        response.raise_for_status()
 
-        res = requests.get(
-            url, 
-            headers=self.headers,
-            timeout=30,
-            allow_redirects=True,
-            proxies=proxies
-        )
-        res.raise_for_status()
-
-        return res
-
-    def download_file(self, url: str, proxy: str | None = None, subfolder: str | None = None) -> Path:
-        res = self._fetch_url(url, proxy)
-        path = self.store_folder
-
-        if subfolder:
-            path /= Path(subfolder)
-            path.mkdir(parents=True, exist_ok=True)
-
-        file_path = path / Path(url).name
-        with open(file_path, "wb") as f:
-            f.write(res.content)
-
+        file_path = self.store_folder / Path(url).name
+        file_path.write_bytes(response.content)
         return file_path
 
-    def download_with_concurrency(
-            self, 
-            urls: list[str], 
-            proxies: list[str] | None = None, 
-            subfolder: str | None = None
-        ) -> list[Path]:
-        n_jobs = settings.pipeline.workers
-
-        if proxies:
-            n_jobs = min(n_jobs, len(proxies))
-            p_cycle = cycle(proxies)
-            proxies_list = [next(p_cycle) for _ in urls]
-        else:
-            proxies_list = [None for _ in urls]
-        
-        return Parallel(n_jobs=n_jobs, backend="threading")(
-            delayed(self.download_file)(url, proxy, subfolder) for url, proxy in tqdm(zip(urls, proxies_list), total=len(urls), desc="Downloading files")
-        ) # type: ignore
+    def download_with_concurrency(self, urls: list[str], headers: dict) -> list[Path]:
+        return Parallel(n_jobs=self.workers, backend="threading")(
+            delayed(self.download_file)(url=url, headers=headers)
+            for url in tqdm(urls, desc="Downloading files")
+        )

@@ -1,34 +1,22 @@
-import shutil
-from datetime import date
 from pathlib import Path
-
-from loguru import logger
-from tqdm import tqdm
-
-from cvm_funds.settings import settings
+from tempfile import TemporaryDirectory
+from zipfile import ZipFile
 
 
-def extract_archives(compressed_paths: list[Path]) -> list[Path]:
-    dest_folder = settings.storage.root / "extracted" / f"collected_at={date.today():%Y-%m-%d}"
-    dest_folder.mkdir(parents=True, exist_ok=True)
-    shutil.rmtree(dest_folder)
+def extract_archive(archive_path: Path, dest_folder: Path) -> Path:
+    expected_name = f"{archive_path.stem}.csv"
 
-    if not compressed_paths:
-        raise ValueError("No files to extract were given")
+    with ZipFile(archive_path) as archive:
+        files = [entry.filename for entry in archive.infolist() if not entry.is_dir()]
+        if files != [expected_name]:
+            raise ValueError(
+                f"{archive_path.name}: expected one file named {expected_name}"
+            )
 
-    for p in tqdm(compressed_paths, desc="Extracting files"):
-        logger.debug(f"Extracting {p}")
-        
-        try:
-            shutil.unpack_archive(p, extract_dir=dest_folder)
-
-        except (shutil.ReadError, FileNotFoundError) as e:
-            logger.error(f"Failed to extract {p}: {e}")
-    
-    ext_files = list(dest_folder.glob("*"))    
-    if not ext_files:
-        raise ValueError("No files were extracted")
-    
-    logger.info(f"Compressed raw files were extracted to {dest_folder}")
-
-    return ext_files
+        dest_folder.mkdir(parents=True, exist_ok=True)
+        # A CRC error can surface on the last read. Replace the CSV only after extraction.
+        with TemporaryDirectory(dir=dest_folder) as staging:
+            csv_path = Path(archive.extract(expected_name, staging))
+            if not csv_path.stat().st_size:
+                raise ValueError(f"{expected_name} is empty")
+            return csv_path.replace(dest_folder / expected_name)

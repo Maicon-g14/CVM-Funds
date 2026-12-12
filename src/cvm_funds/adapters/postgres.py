@@ -14,7 +14,7 @@ class Postgres:
             dbname=self.config.name,
             user=self.config.user,
             password=self.config.password.get_secret_value(),
-            connect_timeout=10
+            connect_timeout=10,
         )
 
     def fetch_all(self, query: str, params: tuple | None = None):

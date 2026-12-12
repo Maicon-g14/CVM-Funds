@@ -24,7 +24,7 @@ SELECT report_month,
        count(*) AS reported_days
 FROM daily_observations
 GROUP BY report_month, cnpj_fundo_classe
--- Silver allows distinct fund types for the same CNPJ and day.
+-- Exclude the entire CNPJ-month when multiple reports on one day could double-count flows.
 HAVING count(*) = count(DISTINCT dt_comptc);
 
 CREATE OR REPLACE VIEW gold.monthly_net_inflow_ranking AS

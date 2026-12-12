@@ -10,9 +10,7 @@ def configure_logging(verbose: bool = False):
         sys.stderr,
         level="DEBUG" if verbose else "INFO",
         format=(
-            "<green>{time:HH:mm:ss}</green> | "
-            "<level>{level: <8}</level> | "
-            "{message}"
+            "<green>{time:HH:mm:ss}</green> | <level>{level: <8}</level> | {message}"
         ),
         diagnose=False,
     )

@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from pydantic import BaseModel, SecretStr
+from pydantic import BaseModel, Field, SecretStr
 from pydantic_settings import (
     BaseSettings,
     PydanticBaseSettingsSource,
@@ -16,14 +16,6 @@ class StorageSettings(BaseModel):
     def bronze(self) -> Path:
         return self.root / "bronze"
 
-    @property
-    def silver(self) -> Path:
-        return self.root / "silver"
-
-    @property
-    def gold(self) -> Path:
-        return self.root / "gold"
-
 
 class PipelineSettings(BaseModel):
     workers: int
@@ -35,8 +27,8 @@ class CVMSettings(BaseModel):
 
 
 class Notify(BaseModel):
-    webhook_url: str
-    notify_on_success: bool
+    webhook_url: SecretStr = SecretStr("")
+    notify_on_success: bool = False
 
 
 class DatabaseSettings(BaseModel):
@@ -51,7 +43,7 @@ class Settings(BaseSettings):
     storage: StorageSettings
     cvm: CVMSettings
     pipeline: PipelineSettings
-    notify: Notify
+    notify: Notify = Field(default_factory=Notify)
     db: DatabaseSettings
 
     model_config = SettingsConfigDict(
@@ -59,6 +51,7 @@ class Settings(BaseSettings):
         env_file=".env",
         env_nested_delimiter="__",
         extra="ignore",
+        hide_input_in_errors=True,
     )
 
     @classmethod
@@ -77,6 +70,3 @@ class Settings(BaseSettings):
             file_secret_settings,
             YamlConfigSettingsSource(settings_cls),
         )
-
-
-settings = Settings()
