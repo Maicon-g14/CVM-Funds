@@ -35,6 +35,6 @@ services:
       DB__NAME: ${DB__NAME}
       DB__USER: ${DB__USER}
       DB__PASSWORD: ${DB__PASSWORD}
-      NOTIFY__WEBHOOK_URL: ${NOTIFY__WEBHOOK_URL}
+      NOTIFY__WEBHOOK_URL: ${NOTIFY__WEBHOOK_URL:-}
     volumes:
       - ./data/bronze:/app/data/bronze
